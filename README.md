@@ -77,3 +77,17 @@ python eval.py                   # retrieval metrics
 ## Note on tooling
 
 Built with an AI coding assistant (Claude) for guidance and code review. All code was run, tested and checked by me.
+
+## Unanswerable questions
+
+Tested 6 questions the documents can't answer (off-topic, regulatory-but-uncovered, and near-misses):
+
+| Question type | Top rerank score | Result |
+|---|---|---|
+| Off-topic (e.g. "capital of France") | -10.5, -9.0 | Refused |
+| Regulatory but not covered (crypto policy, EMA device software) | -4.7, -0.6 | Refused |
+| Near miss: cadmium limit for adult rice (docs cover baby food only) | -2.4 | Refused |
+| Near miss: Source Plasma storage *after* release | +8.3 | Answered a different question (quarantine *before* release) |
+
+All answerable test questions scored 4-10 and all unanswerable ones scored below 0, so `answer.py` now **abstains before calling the LLM** when the top rerank score is below 0.
+The near-miss failure can't be caught by a score threshold (the topic matches); it needs a faithfulness check that the answer addresses the actual question. Planned next step.

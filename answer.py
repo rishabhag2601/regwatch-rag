@@ -15,6 +15,10 @@ Keep the answer short and quote key requirements exactly."""
 
 def answer(question: str):
     results = search(question, top_n=5)
+    ABSTAIN_BELOW = 0.0   # rerank scores: answerable questions scored 4-10, unanswerable < 0
+    if not results or results[0][0] < ABSTAIN_BELOW:
+        return {"answer": "I couldn't find this in the indexed documents.",
+                "sources": [], "abstained": True}
     sources = "\n\n".join(
         f"[{i}] ({c['doc']}, page {c['page']})\n{c['text']}"
         for i, (_, c) in enumerate(results, start=1)
