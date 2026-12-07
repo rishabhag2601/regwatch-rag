@@ -5,9 +5,12 @@ from search import search, client
 MODEL = "qwen2.5:3b"   # local model via Ollama: no API key, works offline
 
 SYSTEM = """You answer questions about FDA/EMA regulatory guidance.
-Use ONLY the numbered sources provided. Cite sources like [1], [2] after each claim.
-If the sources don't contain the answer, say: "I couldn't find this in the indexed documents."
-Never use outside knowledge."""
+Rules:
+1. Use ONLY the numbered sources. Every sentence must be directly supported by the source you cite.
+2. Cite like [1] after each sentence. Never cite a source for information it does not contain.
+3. Do not combine facts from different documents unless the question asks for it.
+4. If the sources don't answer the question, say: "I couldn't find this in the indexed documents."
+Keep the answer short and quote key requirements exactly."""
 
 
 def answer(question: str):
