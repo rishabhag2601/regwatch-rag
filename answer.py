@@ -1,4 +1,4 @@
-import json
+import json, os
 import ollama
 from search import search, client
 
@@ -15,7 +15,10 @@ Keep the answer short and quote key requirements exactly."""
 
 def answer(question: str):
     results = search(question, top_n=5)
-    ABSTAIN_BELOW = 0.0   # rerank scores: answerable questions scored 4-10, unanswerable < 0
+    #ABSTAIN_BELOW = 0.0   # rerank scores: answerable questions scored 4-10, unanswerable < 0
+    #ABSTAIN_BELOW = float(os.getenv("ABSTAIN_BELOW", "0.35"))
+    ABSTAIN_BELOW = float(os.getenv("ABSTAIN_BELOW", "0.37"))
+
     if not results or results[0][0] < ABSTAIN_BELOW:
         return {"answer": "I couldn't find this in the indexed documents.",
                 "sources": [], "abstained": True}
