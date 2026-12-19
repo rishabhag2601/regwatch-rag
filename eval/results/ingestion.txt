@@ -1,0 +1,46 @@
+== 1. Coverage: pages with text / total pages ==
+  2022-617 CompliancePolicyRegardingBloodDonationSuitabil   10/10  
+  2025-343-Testing-Blood-Donations-for-HTLV-Draft-Guidanc   10/10  
+  20261015_Safety Reporting SECG_L2 revision.pdf             8/8   
+  53910876fnl.pdf                                           99/99  
+  64700835fnl_OTC Monograph Order Requests_Format and Con   28/28  
+  64712289dft.pdf                                           17/17  
+  69719646fnl_E14 and S7B(R1) Clinical and Nonclinical Ev   57/57  
+  Cosmetics Mandatory Recalls Final Guidance_10-20-2026_0    9/9   
+  EssentialDrugDelivery-DraftGuidance-October2026 (1).pdf   37/37  
+  FDA-2026-210-ReducingTransfusion-TransmittedHBV-FinalGu   24/24  
+  Guidance-for-Industry-Potency-Assurance-for-Cellular-an   26/26  
+  Individualized-Human-Genome-Editing-Products-Considerat   18/18  
+  New-Dietary-Ingredient-Notifications-Related-Issues-Dra  101/102 
+  Transfer-of-Premarket-Notification-510k-Clearance.pdf     12/12  
+  cadmiumactionlevelsinbaby_food-draftguidance-ocotber202   19/19  
+  ctp_-_guidance_-_compliance_policy_for_registration_and    5/5   
+  draft-ind-recommendations-for-solid-tumors-2026.pdf       17/17  
+  gui00007080-draft-estar_ide-2026.pdf                      15/15  
+  ndi-notifications-related_issues-identity-safety-inform   53/53  
+  submitting_clinical_trial_data_to_evaluate_the_ability_   37/37  
+  us-origin-seafood-labeling-guidance-october2026.pdf        6/6   
+  validation-of-certain-IVD-devices-guidance.pdf            19/19  
+  TOTAL 627/628 (99.8%)  [PASS]
+  speed: 2.6 ms per page
+
+== 2. pages.jsonl matches the PDFs in data/raw ==
+  PDFs with no records: 0  [PASS]  []
+  records for PDFs no longer in folder: 0  [PASS]  []
+  PDFs whose record count != pages with text: 0  [PASS]  []
+
+== 3. Freshness: stored doc_hash vs current file ==
+  stale documents (PDF changed, not re-ingested): 0  [PASS]  []
+
+== 4. Record integrity ==
+  missing fields: 0 [PASS] | duplicate (doc, page): 0 [PASS] | page out of range: 0 [PASS]
+
+== 5. Text quality ==
+  words per page: min 6 | median 379 | max 636
+  thin pages (<40 words, e.g. covers or forms): 61
+    - 2022-617 CompliancePolicyRegardingBloodD p2: 'OMB control number:  0910-0116 \nCurrent expiration date avai'
+    - 2025-343-Testing-Blood-Donations-for-HTL p2: 'Contains Nonbinding Recommendations \n \nDraft – Not for Imple'
+    - 2025-343-Testing-Blood-Donations-for-HTL p10: 'Contains Nonbinding Recommendations \n \n8\n** The Notice of Av'
+    - 20261015_Safety Reporting SECG_L2 revisi p3: 'Contains Nonbinding Recommendations \n \nTABLE OF CONTENTS \n \n'
+    - 53910876fnl.pdf p1: 'E6(R3) Good Clinical \nPractice \nGuidance for Industry \n \n \n '
+  garbled pages (>5% unusual characters): 0  [PASS]

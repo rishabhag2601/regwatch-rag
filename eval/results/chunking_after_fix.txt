@@ -1,0 +1,32 @@
+== 1. Page fate (627 pages with text) ==
+  chunked 539 | skipped as noise 31 | skipped as short (<40 words) 57
+  lost (real text, no chunks): 0  [PASS]  []
+
+== 2. Leftovers inside chunks (1164 chunks) ==
+  FDA header                0 chunks in  0 docs  [PASS]
+  draft header              0 chunks in  0 docs  [PASS]
+  dot leaders               0 chunks in  0 docs  [PASS]
+  ToC mentions (review)     8 chunks in  2 docs  [info]
+  OMB mentions (review)     2 chunks in  1 docs  [info]
+
+== 3. Boilerplate candidates (same line on 15+ pages) ==
+   549 pages | 'Contains Nonbinding Recommendations'
+   123 pages | 'Draft-Not for Implementation'
+    65 pages | 'Draft — Not for Implementation'
+    50 pages | 'Answers'
+    48 pages | 'Approval'
+    48 pages | 'Questions'
+    48 pages | 'Date of'
+    36 pages | 'II.'
+    34 pages | 'Draft – Not for Implementation'
+    31 pages | 'Food and Drug Administration'
+
+== 4. Chunk size (tokens by bge tokenizer) ==
+  words : min 43 | median 250 | max 250
+  tokens: min 58 | median 313 | max 484
+  over 512 tokens (truncated when embedded): 0  [PASS]
+  small chunks (<60 words, a page's last window): 33
+
+== 5. Duplicate chunks: 0  [PASS]
+== 6. Metadata: missing fields 0 [PASS] | duplicate ids 0 [PASS]
+== 7. Chunks ending mid-sentence: 781/1164 (67%)  [info]
