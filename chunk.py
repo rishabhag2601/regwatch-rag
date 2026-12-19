@@ -18,14 +18,41 @@ try:  # bge's own tokenizer (Hugging Face transformers), so the limit is measure
     from transformers import AutoTokenizer
     _tok = AutoTokenizer.from_pretrained("BAAI/bge-small-en-v1.5")
     def count_tokens(text: str) -> int:
-        return len(_tok(text, verbose=False)["input_ids"])
+        return len(_tok(text)["input_ids"])
 except Exception:
     print("warning: bge tokenizer unavailable, estimating tokens as words x 1.3")
     def count_tokens(text: str) -> int:
         return int(len(text.split()) * 1.3)
 
 
+def strip_layout_numbers(raw: str) -> str:
+    """Remove margin line numbers and page numbers. Must run BEFORE whitespace is collapsed.
+    Draft FDA guidances print a number on every line ("\n17 \n"). We drop a bare-number line
+    only if it belongs to a run of 3+ consecutive increasing numbers (1, 2, 3...), or if it is
+    among the first or last 3 non-empty lines of the page (a page number). A lone number in a table is kept."""
+    lines = raw.split("\n")
+    nums = {i: int(ln.strip()) for i, ln in enumerate(lines)
+            if ln.strip().isdigit() and len(ln.strip()) <= 4}
+    order = sorted(nums)
+    drop, run = set(), [order[0]] if order else []
+    for prev, cur in zip(order, order[1:]):
+        if nums[cur] == nums[prev] + 1:
+            run.append(cur)
+        else:
+            if len(run) >= 3:
+                drop.update(run)
+            run = [cur]
+    if len(run) >= 3:
+        drop.update(run)
+    content = [i for i, ln in enumerate(lines) if ln.strip()]
+    for edge in (content[:3] + content[-3:]):  # headers can come before the page number
+        if edge in nums:
+            drop.add(edge)                      # page number at the top or bottom
+    return "\n".join(ln for i, ln in enumerate(lines) if i not in drop)
+
+
 def clean(text: str) -> str:
+    text = re.sub(r"[\ue000-\uf8ff]", " ", text)                     # symbol-font bullets (e.g. \uf0a7)
     for header in HEADERS:
         text = re.sub(header, " ", text, flags=re.IGNORECASE)
     text = re.sub(r"\.{4,}", " ", text)                              # ToC dot leaders
@@ -61,7 +88,7 @@ def page_chunks(raw: str):
     Returns the chunk texts, or [] if the page is skipped."""
     if is_noise(raw):
         return []
-    words = clean(raw).split()
+    words = clean(strip_layout_numbers(raw)).split()
     if len(words) < MIN_WORDS:
         return []
     return [" ".join(piece)

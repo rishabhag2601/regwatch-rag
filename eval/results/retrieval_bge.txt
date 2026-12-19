@@ -1,0 +1,38 @@
+== Retrieval ablation (43 questions, page-level hits, top 20) ==
+  method             R@1   R@5  R@20   MRR    avg ms  p95 ms
+  bm25 only         0.47  0.88  1.00  0.63         2       2
+  vector only       0.53  0.84  0.91  0.67         9       8
+  hybrid (rrf)      0.53  0.91  1.00  0.69         8       9
+  hybrid + rerank   0.70  0.95  1.00  0.81       680     755
+  (first question includes model warm-up; rerank latency includes the hybrid search)
+
+== recall@5 by question type ==
+  type             n     bm25 only   vector only  hybrid (rrf)  hybrid + rer
+  original        10          0.90          1.00          1.00          1.00
+  per-doc         21          0.90          0.90          0.90          1.00
+  rescued-page     6          0.83          0.83          1.00          0.83
+  exact-code       6          0.83          0.33          0.67          0.83
+
+== Misses: correct page not in top 5 ==
+  bm25 only (5):
+    - [original] Why does FDA want to know about missing or incomplete driving test dat  -> rank 7
+    - [per-doc] Do Source Plasma donations have to be tested for HTLV?  -> rank 11
+    - [per-doc] Can a certificate of analysis be submitted instead of full specificati  -> rank 8
+    - [rescued-page] What sections should Module 3 of an OTC monograph order request be org  -> rank 6
+    - [exact-code] Does FDA approve new dietary ingredient notifications?  -> rank 6
+  vector only (7):
+    - [per-doc] Can a certificate of analysis be submitted instead of full specificati  -> not in top 20
+    - [per-doc] How much potency assurance is expected at different phases of a cell a  -> rank 13
+    - [rescued-page] Should each nonclinical study report in an OTC monograph order request  -> rank 10
+    - [exact-code] What does 21 CFR 190.6(b)(4) allow a notifier to submit when proposed   -> not in top 20
+    - [exact-code] Does FDA approve new dietary ingredient notifications?  -> not in top 20
+    - [exact-code] What must be updated under 21 CFR 830.310 when a 510(k) clearance is t  -> rank 9
+    - [exact-code] How can applicants add new genome editing product variants without new  -> not in top 20
+  hybrid (rrf) (4):
+    - [per-doc] Can a certificate of analysis be submitted instead of full specificati  -> rank 14
+    - [per-doc] Under which regulation must a person register before submitting a 510(  -> rank 6
+    - [exact-code] Does FDA approve new dietary ingredient notifications?  -> rank 13
+    - [exact-code] How can applicants add new genome editing product variants without new  -> rank 12
+  hybrid + rerank (2):
+    - [rescued-page] What sections should Module 3 of an OTC monograph order request be org  -> rank 10
+    - [exact-code] Does FDA approve new dietary ingredient notifications?  -> rank 12

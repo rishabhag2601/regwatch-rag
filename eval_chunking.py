@@ -13,7 +13,7 @@ import statistics
 from collections import Counter
 from pathlib import Path
 
-from chunk import MIN_WORDS, clean, is_noise
+from chunk import MIN_WORDS, is_noise, page_chunks
 
 PAGES = Path("data/pages.jsonl")
 CHUNKS = Path("data/chunks.jsonl")
@@ -54,7 +54,7 @@ def main():
     for p in pages:
         if is_noise(p["text"]):
             noise += 1
-        elif len(clean(p["text"]).split()) < MIN_WORDS:
+        elif not page_chunks(p["text"]):
             short += 1
         elif (p["doc"], p["page"]) in chunked_pages:
             done += 1
@@ -71,6 +71,21 @@ def main():
         docs = len({c["doc"] for c in hits})
         verdict = tag(not hits) if must_be_zero else "info"
         print(f"  {name:22} {len(hits):4} chunks in {docs:2} docs  [{verdict}]")
+
+    # 2b. Margin line numbers: 5+ consecutive increasing small integers inside one chunk
+    def line_number_run(text):
+        ints = [int(t) for t in text.split() if t.isdigit() and len(t) <= 4]
+        best = cur = 1
+        for a, b in zip(ints, ints[1:]):
+            cur = cur + 1 if b == a + 1 else 1
+            best = max(best, cur)
+        return best >= 5
+    ln_hits = [c for c in chunks if line_number_run(c["text"])]
+    print(f"  {'margin line numbers':22} {len(ln_hits):4} chunks in {len({c['doc'] for c in ln_hits}):2} docs"
+          f"  [{tag(not ln_hits)}]")
+    glyphs = [c for c in chunks if re.search(r"[\ue000-\uf8ff]", c["text"])]
+    print(f"  {'symbol-font glyphs':22} {len(glyphs):4} chunks in {len({c['doc'] for c in glyphs}):2} docs"
+          f"  [{tag(not glyphs)}]")
 
     # 3. Boilerplate discovery: short lines that repeat on many pages
     line_pages = Counter()

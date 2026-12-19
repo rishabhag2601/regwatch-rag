@@ -1,4 +1,4 @@
-import json, re
+import json, re, os
 from pathlib import Path
 from rank_bm25 import BM25Okapi
 from sentence_transformers import CrossEncoder
@@ -7,11 +7,14 @@ from index import vector_search, client
 CHUNKS = [json.loads(l) for l in Path("data/chunks.jsonl").open()]
 BY_ID = {c["chunk_id"]: c for c in CHUNKS}
 
+
 def tokenize(text: str):
     return re.findall(r"[a-z0-9.()]+", text.lower())   # keeps terms like 640.69(f)
 
 bm25 = BM25Okapi([tokenize(c["text"]) for c in CHUNKS])
-reranker = CrossEncoder("cross-encoder/ms-marco-MiniLM-L-6-v2")
+#RERANKER = os.getenv("RERANKER", "cross-encoder/ms-marco-MiniLM-L-6-v2")
+RERANKER = os.getenv("RERANKER", "BAAI/bge-reranker-base")
+reranker = CrossEncoder(RERANKER)
 
 def keyword_search(query: str, k: int = 20):
     scores = bm25.get_scores(tokenize(query))
