@@ -2,8 +2,8 @@ import json, os
 import ollama
 from search import search, client
 
-MODEL = "qwen2.5:3b"   # local model via Ollama: no API key, works offline
-
+#MODEL = "qwen2.5:3b"   # local model via Ollama: no API key, works offline
+MODEL = "qwen2.5:7b"
 SYSTEM = """You answer questions about FDA/EMA regulatory guidance.
 Rules:
 1. Use ONLY the numbered sources. Every sentence must be directly supported by the source you cite.
