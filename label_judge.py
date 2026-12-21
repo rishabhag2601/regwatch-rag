@@ -10,6 +10,8 @@ so you can stop (Ctrl+C) and re-run to continue.
 
 Run:  python label_judge.py           (label, then report)
       python label_judge.py --report  (report only)
+      python label_judge.py --report --judged eval/results/generation_judged_<judge>.jsonl
+            (compare your labels with a specific judge's run, e.g. Llama vs a Bedrock model)
 """
 import json
 import random
@@ -18,7 +20,8 @@ import sys
 from pathlib import Path
 
 GEN = Path("eval/results/generations.jsonl")
-JUDGED = Path("eval/results/generation_judged.jsonl")
+JUDGED = Path(sys.argv[sys.argv.index("--judged") + 1]) if "--judged" in sys.argv \
+    else Path("eval/results/generation_judged.jsonl")
 LABELS = Path("eval/results/human_labels.jsonl")
 N = 15
 

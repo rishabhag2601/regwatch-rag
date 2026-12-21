@@ -8,13 +8,21 @@ each answer: faithfulness 1-5, citation accuracy, and correctness against expect
 Rule-based metrics need no judge: answer/refusal rates, citation present/valid,
 and whether the gold page is among the cited sources.
 
-Tools: answer.py + search.py (RegWatch pipeline), ollama (judge, JSON mode, temperature 0),
+Judge backends:
+  ollama  (default) local model, JSON mode, temperature 0. Free, offline.
+  bedrock Amazon Bedrock via boto3's Converse API, temperature 0. A larger model from a
+          different family than the generator (Qwen), to reduce leniency and self-preference.
+
+Tools: answer.py + search.py (RegWatch pipeline), ollama / boto3 (judge),
 re, json, statistics, time, argparse.
 
 Run:   ollama pull llama3.1:8b
        python eval_generation.py                  (generate + judge)
        python eval_generation.py --skip-generate  (re-judge cached answers)
-Env:   JUDGE_MODEL=mistral:7b python eval_generation.py   (another judge; avoid the generator's family)
+Env:   JUDGE_MODEL=mistral:7b python eval_generation.py   (another local judge)
+       JUDGE_BACKEND=bedrock JUDGE_MODEL=<model or inference-profile ID> AWS_REGION=ap-south-1 \
+           python eval_generation.py --skip-generate
+       AWS credentials come from your AWS profile (aws configure); never put keys in this repo.
 """
 import argparse
 import json
@@ -27,8 +35,11 @@ from pathlib import Path
 import ollama
 
 CACHE = Path("eval/results/generations.jsonl")
-DETAILS = Path("eval/results/generation_judged.jsonl")
+DETAILS = Path("eval/results/generation_judged.jsonl")          # latest run (label_judge reads it)
+JUDGE_BACKEND = os.getenv("JUDGE_BACKEND", "ollama")             # ollama | bedrock
 JUDGE = os.getenv("JUDGE_MODEL", "llama3.1:8b")
+AWS_REGION = os.getenv("AWS_REGION", "ap-south-1")
+USAGE = {"calls": 0, "input_tokens": 0, "output_tokens": 0, "seconds": 0.0}
 REFUSAL = re.compile(r"couldn.?t find this", re.I)
 
 FAITH_PROMPT = """You are grading an answer from a document question-answering system.
@@ -81,17 +92,57 @@ def generate():
     client.close()
 
 
+def parse_json(text):
+    """Models without a JSON mode may wrap the JSON in prose or ``` fences: take the {...} part."""
+    m = re.search(r"\{.*\}", text, re.S)
+    return json.loads(m.group(0) if m else text)
+
+
+def _ask_ollama(prompt):
+    r = ollama.chat(model=JUDGE, messages=[{"role": "user", "content": prompt}],
+                    format="json", options={"temperature": 0})
+    return r["message"]["content"]
+
+
+_bedrock = None
+
+
+def _ask_bedrock(prompt):
+    global _bedrock
+    if _bedrock is None:
+        import boto3
+        from botocore.config import Config
+        _bedrock = boto3.client("bedrock-runtime", region_name=AWS_REGION,
+                                config=Config(retries={"max_attempts": 8, "mode": "adaptive"}))
+    r = _bedrock.converse(
+        modelId=JUDGE,
+        messages=[{"role": "user", "content": [{"text": prompt}]}],
+        inferenceConfig={"temperature": 0, "maxTokens": 2000},   # room for reasoning models
+    )
+    USAGE["input_tokens"] += r["usage"]["inputTokens"]
+    USAGE["output_tokens"] += r["usage"]["outputTokens"]
+    # Reasoning models (e.g. gpt-oss) return a reasoningContent block before the answer:
+    # keep only the text blocks.
+    return "".join(b["text"] for b in r["output"]["message"]["content"] if "text" in b)
+
+
 def ask_judge(prompt):
+    t0 = time.time()
     try:
-        r = ollama.chat(model=JUDGE, messages=[{"role": "user", "content": prompt}],
-                        format="json", options={"temperature": 0})
-        return json.loads(r["message"]["content"])
+        text = _ask_bedrock(prompt) if JUDGE_BACKEND == "bedrock" else _ask_ollama(prompt)
+        return parse_json(text)
     except Exception as e:                      # bad JSON or model error: record, don't crash
-        return {"judge_error": str(e)[:80]}
+        return {"judge_error": str(e)[:120]}
+    finally:
+        USAGE["calls"] += 1
+        USAGE["seconds"] += time.time() - t0
 
 
-def judge(items):
+def judge(items, progress=None):
+    """progress: optional callback(done, total), used by judge_ui.py for a progress bar."""
     for i, it in enumerate(items, 1):
+        if progress:
+            progress(i, len(items))
         it["refused"] = it["abstained"] or bool(REFUSAL.search(it["answer"]))
         groups = re.findall(r"\[([^\]]+)\]", it["answer"])          # [1]  [1, 2, 5]  [1, page 8]
         cites = [int(p.strip()) for g in groups for p in g.split(",") if p.strip().isdigit()]
@@ -110,9 +161,35 @@ def judge(items):
             it["correct"] = ask_judge(CORRECT_PROMPT.format(q=it["q"], ref=it["expected_answer"],
                                                             a=it["answer"]))
         print(f"  judged {i}/{len(items)}")
-    with DETAILS.open("w") as f:
-        for it in items:
-            f.write(json.dumps({k: v for k, v in it.items() if k != "source_texts"}) + "\n")
+    slug = re.sub(r"[^A-Za-z0-9.]+", "-", f"{JUDGE_BACKEND}-{JUDGE}")
+    for path in (DETAILS, DETAILS.with_name(f"generation_judged_{slug}.jsonl")):
+        with path.open("w") as f:
+            for it in items:
+                f.write(json.dumps({k: v for k, v in it.items() if k != "source_texts"}) + "\n")
+
+
+def metrics(items):
+    """The same numbers as report(), as a dict (judge_ui.py shows them side by side)."""
+    ans = [i for i in items if i["kind"] == "answerable"]
+    una = [i for i in items if i["kind"] == "unanswerable"]
+    answered = [i for i in ans if not i["refused"]]
+    rate = lambda xs: round(100 * sum(xs) / len(xs), 1) if xs else None
+    faith = [i["faith"]["faithful"] for i in answered if isinstance(i.get("faith", {}).get("faithful"), (int, float))]
+    cit = [i["faith"]["citations_ok"] for i in answered if isinstance(i.get("faith", {}).get("citations_ok"), bool)]
+    verdicts = [i["correct"].get("verdict") for i in answered if "correct" in i]
+    return {
+        "answered %": rate([not i["refused"] for i in ans]),
+        "cites gold page %": rate([i["cites_gold"] for i in answered]),
+        "citation format ok %": rate([i["format_ok"] for i in answered]),
+        "faithfulness mean (judge)": round(statistics.mean(faith), 2) if faith else None,
+        "faithful >=4 % (judge)": rate([f >= 4 for f in faith]),
+        "citation accuracy % (judge)": rate(cit),
+        "correct (judge)": sum(v == "correct" for v in verdicts),
+        "partial (judge)": sum(v == "partial" for v in verdicts),
+        "wrong (judge)": sum(v == "wrong" for v in verdicts),
+        "judge errors": sum("judge_error" in i.get(k, {}) for i in answered for k in ("faith", "correct")),
+        "unanswerable answered (hallucination risk)": sum(not i["refused"] for i in una),
+    }
 
 
 def pct(xs):
@@ -124,7 +201,10 @@ def report(items):
     una = [i for i in items if i["kind"] == "unanswerable"]
     answered = [i for i in ans if not i["refused"]]
     gen = items[0].get("generator", "?") if items else "?"
-    print(f"\n== Generation eval (generator {gen}, judge {JUDGE}) ==")
+    print(f"\n== Generation eval (generator {gen}, judge {JUDGE_BACKEND}:{JUDGE}) ==")
+    errors = sum(1 for i in items for k in ("faith", "correct") if "judge_error" in i.get(k, {}))
+    print(f"  judge calls {USAGE['calls']}, errors {errors}, avg {USAGE['seconds'] / max(USAGE['calls'], 1):.1f} s/call"
+          + (f", tokens in/out {USAGE['input_tokens']}/{USAGE['output_tokens']}" if JUDGE_BACKEND == "bedrock" else ""))
     print(f"Answerable ({len(ans)}):")
     print(f"  answered                  {pct([not i['refused'] for i in ans])}")
     print(f"  cites at least one source {pct([i['cites_any'] for i in answered])}")
@@ -173,6 +253,6 @@ if __name__ == "__main__":
         print("Phase 1: generating answers with the model in answer.py...")
         generate()
     items = load(CACHE)
-    print(f"Phase 2: judging with {JUDGE}...")
+    print(f"Phase 2: judging with {JUDGE_BACKEND}:{JUDGE}...")
     judge(items)
     report(items)

@@ -5,3 +5,5 @@ rank-bm25
 ollama
 fastapi
 uvicorn
+boto3 #its a package which will help me connect with all the services in AWS Bedrock
+awscli
